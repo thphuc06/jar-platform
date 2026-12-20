@@ -58,7 +58,10 @@ const Advisor = () => {
   const [error, setError] = useState<unknown>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
-  useEffect(() => bottom.current?.scrollIntoView?.({ block: "end" }), [messages.data, pending]);
+  useEffect(() => {
+    // braces on purpose: newer browsers return a promise here, and React would take it for the effect's cleanup
+    bottom.current?.scrollIntoView?.({ block: "end" });
+  }, [messages.data, pending]);
 
   const send = async (text: string) => {
     const question = text.trim();

@@ -33,7 +33,7 @@ const AppLayout = () => {
         Bỏ qua điều hướng
       </a>
       <DesktopSidebar />
-      <main id="main" className="flex-1 pb-20 md:ml-64 md:pb-0">
+      <main id="main" className="min-w-0 flex-1 pb-20 md:ml-64 md:pb-0">
         <div className="mx-auto max-w-4xl px-4 py-6">
           <Outlet />
         </div>

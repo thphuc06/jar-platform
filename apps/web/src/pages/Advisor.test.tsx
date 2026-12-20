@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { calls, fetchMock, json, problem, serve } from "@/test/network";
 import Advisor from "./Advisor";
 
@@ -131,6 +131,34 @@ describe("Advisor", () => {
 
     expect(await screen.findByText(/dùng hết lượt hỏi trợ lý trong giờ này/)).toBeInTheDocument();
     expect(screen.getByLabelText("Câu hỏi cho trợ lý")).not.toBeDisabled();
+  });
+
+  describe("in a browser whose scrollIntoView returns a promise (Chromium 156)", () => {
+    const original = Element.prototype.scrollIntoView;
+
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as unknown as typeof original;
+    });
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+
+    it("stays on screen when the conversation changes", async () => {
+      serve(({ method, pathname }) => {
+        if (method === "GET" && pathname === "/api/v1/chat/sessions") return json([session]);
+        if (method === "GET" && pathname === "/api/v1/chat/sessions/s1/messages") return json([]);
+        if (method === "POST") return problem(503, "Trợ lý AI chưa sẵn sàng", "Trợ lý AI chưa được bật ở môi trường này.");
+        return undefined;
+      });
+      renderAdvisor();
+      await screen.findByText(/Bắt đầu bằng một câu hỏi/);
+
+      // the promise must not become the cleanup of the scroll effect: React would call it and unmount the whole app
+      ask("Xin chào");
+
+      expect(await screen.findByText(/chưa được bật ở môi trường này/)).toBeInTheDocument();
+      expect(screen.getByLabelText("Câu hỏi cho trợ lý")).toBeInTheDocument();
+    });
   });
 
   it("does not send an empty question", async () => {
