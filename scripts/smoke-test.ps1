@@ -177,7 +177,8 @@ try {
         "expense $($d.expense.amount) $($d.expense.currency), $(@($d.spendByCategory).Count) categories"
     }
     Check "a statement uploaded to S3 is imported (presigned PUT -> EventBridge -> SQS -> Spring Batch)" {
-        $created = Call POST "/api/v1/imports" $bob @{ fileName = "smoke-$suffix.csv" }
+        $bobNec = ((Call GET "/api/v1/jars" $bob).Json | Where-Object code -eq "NEC").id
+        $created = Call POST "/api/v1/imports" $bob @{ fileName = "smoke-$suffix.csv"; jarId = $bobNec }
         Expect ($created.Status -eq 201 -and -not $created.Json.upload.sameOrigin) "status $($created.Status) $($created.Text)"
         $csv = "date,description,amount`n$(Get-Date -Format yyyy-MM-dd),GRAB SMOKE $suffix,-45000`n$(Get-Date -Format yyyy-MM-dd),LUONG SMOKE $suffix,1000000`n"
         # the presigned URL carries its own signature: no API token (S3 rejects two kinds of authentication)

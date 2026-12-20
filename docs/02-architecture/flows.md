@@ -238,7 +238,7 @@ sequenceDiagram
     participant Q as SQS jars-imports
     participant DB as Aurora
 
-    W->>API: POST /api/v1/imports {fileName}
+    W->>API: POST /api/v1/imports {fileName, jarId}
     API->>DB: INSERT statement_imports (AWAITING_UPLOAD)
     API-->>W: {statementImport, upload: {url (presigned PUT, 10 phút), method, headers, sameOrigin=false}}
     W->>S3: PUT uploads/{userId}/{importId}.csv (không kèm token của API)
@@ -246,7 +246,7 @@ sequenceDiagram
     EB->>Q: rule statement-uploaded
     API->>Q: @SqsListener nhận message (chỉ profile aws)
     API->>DB: statement_imports → PROCESSING
-    API->>API: Spring Batch: reader (HEAD + GET từ S3, ≤ 5 MB, SHA-256, dòng tiêu đề) → processor (đọc dòng, đoán hũ/danh mục) → writer (LedgerApi.recordImported)
+    API->>API: Spring Batch: reader (HEAD + GET từ S3, ≤ 5 MB, SHA-256, dòng tiêu đề) → processor (đọc dòng, khoản chi vào hũ user đã chọn) → writer (LedgerApi.recordImported)
     Note over API,DB: chunk 50 dòng = 1 transaction: bút toán, idempotency key import_<sha>_<dòng>, dòng lỗi, vị trí đọc
     API->>DB: statement_imports COMPLETED/FAILED + StatementImportCompleted (outbox)
     API-->>W: SSE notification "Đã ghi 120 giao dịch vào sổ. 3 dòng không nhập được"

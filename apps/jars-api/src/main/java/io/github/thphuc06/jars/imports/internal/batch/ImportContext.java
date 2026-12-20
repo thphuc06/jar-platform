@@ -11,11 +11,13 @@ class ImportContext {
 
     private final UUID importId;
     private final UserId userId;
+    private final UUID jarId;
     private String sha256;
 
-    ImportContext(UUID importId, UserId userId) {
+    ImportContext(UUID importId, UserId userId, UUID jarId) {
         this.importId = importId;
         this.userId = userId;
+        this.jarId = jarId;
     }
 
     void fileRead(String sha256) {
@@ -28,6 +30,11 @@ class ImportContext {
 
     UserId userId() {
         return userId;
+    }
+
+    /** The jar the user chose for the expenses; null only for an import created before there was a choice. */
+    UUID jarId() {
+        return jarId;
     }
 
     /**

@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { StatementImport } from "@/api/imports";
+import { ids, jars } from "@/test/fixtures";
 import { calls, fetchMock, json, serve } from "@/test/network";
 import Imports from "./Imports";
 
@@ -50,8 +51,19 @@ function chooseFile(name = "sao-ke.csv") {
   fireEvent.change(input, { target: { files: [new File(["date,amount\n2026-10-01,-1000\n"], name, { type: "text/csv" })] } });
 }
 
+async function chooseJar(name: RegExp) {
+  fireEvent.keyDown(screen.getByLabelText("Trừ khoản chi vào hũ"), { key: "Enter" });
+  fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" });
+}
+
+const original = Element.prototype.scrollIntoView;
+
 beforeEach(() => {
   fetchMock.mockReset();
+  Element.prototype.scrollIntoView = () => {}; // jsdom has none and the open Radix list calls it
+});
+afterEach(() => {
+  Element.prototype.scrollIntoView = original;
 });
 
 describe("Imports", () => {
@@ -59,6 +71,7 @@ describe("Imports", () => {
     let polls = 0;
     serve(({ method, pathname }) => {
       if (method === "GET" && pathname === "/api/v1/imports") return json([]);
+      if (method === "GET" && pathname === "/api/v1/jars") return json(jars);
       if (method === "POST" && pathname === "/api/v1/imports")
         return json(
           {
@@ -74,6 +87,8 @@ describe("Imports", () => {
     renderImports();
 
     chooseFile();
+    expect(screen.getByRole("button", { name: /Nhập sao kê/ })).toBeDisabled(); // no jar yet
+    await chooseJar(/Hưởng thụ/);
     fireEvent.click(screen.getByRole("button", { name: /Nhập sao kê/ }));
 
     expect(await screen.findByText("Đã ghi 4 giao dịch vào sổ", {}, { timeout: 5000 })).toBeInTheDocument();
@@ -83,12 +98,13 @@ describe("Imports", () => {
     const put = calls().find((c) => c.method === "PUT");
     expect(put?.request.headers.get("Authorization")).toBe("Bearer test-access-token");
     expect(put?.request.headers.get("Content-Type")).toBe("text/csv");
-    expect(JSON.parse(await calls().find((c) => c.method === "POST")!.request.clone().text())).toEqual({ fileName: "sao-ke.csv" });
+    expect(JSON.parse(await calls().find((c) => c.method === "POST")!.request.clone().text())).toEqual({ fileName: "sao-ke.csv", jarId: ids.play });
   });
 
   it("never sends the API token to a presigned S3 URL", async () => {
     serve(({ method, pathname }) => {
       if (method === "GET" && pathname === "/api/v1/imports") return json([]);
+      if (method === "GET" && pathname === "/api/v1/jars") return json(jars);
       if (method === "POST" && pathname === "/api/v1/imports")
         return json(
           {
@@ -104,6 +120,8 @@ describe("Imports", () => {
     renderImports();
 
     chooseFile();
+    expect(screen.getByRole("button", { name: /Nhập sao kê/ })).toBeDisabled(); // no jar yet
+    await chooseJar(/Hưởng thụ/);
     fireEvent.click(screen.getByRole("button", { name: /Nhập sao kê/ }));
 
     await waitFor(() => expect(calls().some((c) => c.method === "PUT")).toBe(true));
@@ -116,6 +134,7 @@ describe("Imports", () => {
   it("explains why a file was rejected", async () => {
     serve(({ method, pathname }) => {
       if (method === "GET" && pathname === "/api/v1/imports") return json([]);
+      if (method === "GET" && pathname === "/api/v1/jars") return json(jars);
       if (method === "POST")
         return json({ statementImport: base, upload: { url: "/api/v1/imports/imp-1/file", method: "PUT", headers: {}, expiresAt: "2026-11-12T10:10:00Z", sameOrigin: true } }, 201);
       if (method === "PUT") return json(base);
@@ -126,6 +145,8 @@ describe("Imports", () => {
     renderImports();
 
     chooseFile();
+    expect(screen.getByRole("button", { name: /Nhập sao kê/ })).toBeDisabled(); // no jar yet
+    await chooseJar(/Hưởng thụ/);
     fireEvent.click(screen.getByRole("button", { name: /Nhập sao kê/ }));
 
     expect(await screen.findByText("Tệp này đã được nhập trước đó.")).toBeInTheDocument();

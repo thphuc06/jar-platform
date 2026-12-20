@@ -10,13 +10,17 @@ import {
   type ImportStatus,
   type StatementImport,
 } from "@/api/imports";
+import { useJars } from "@/api/jars";
 import { describeError } from "@/api/problem";
 import ErrorNotice from "@/components/ErrorNotice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
 
 const STATUS_LABEL: Record<ImportStatus, string> = {
   AWAITING_UPLOAD: "Chờ tệp",
@@ -78,7 +82,9 @@ export const ImportResult = ({ result }: { result: StatementImport }) => {
 const Imports = () => {
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [jarId, setJarId] = useState("");
   const [currentId, setCurrentId] = useState<string>();
+  const jars = useJars();
   const upload = useUploadStatement();
   const current = useImport(currentId);
   const history = useImportHistory();
@@ -95,8 +101,8 @@ const Imports = () => {
   }, [current.data, onFinished]);
 
   const start = () => {
-    if (!file) return;
-    upload.mutate(file, { onSuccess: (created) => setCurrentId(created.statementImport.id) });
+    if (!file || !jarId) return;
+    upload.mutate({ file, jarId }, { onSuccess: (created) => setCurrentId(created.statementImport.id) });
   };
 
   return (
@@ -104,7 +110,7 @@ const Imports = () => {
       <div>
         <h1 className="text-2xl font-display font-bold">Nhập sao kê</h1>
         <p className="text-sm text-muted-foreground">
-          Tải tệp CSV xuất từ ngân hàng; mỗi dòng thành một giao dịch, hũ và danh mục được đoán theo nội dung.
+          Tải tệp CSV xuất từ ngân hàng; mỗi dòng thành một giao dịch. Khoản chi được trừ vào hũ bạn chọn.
         </p>
       </div>
 
@@ -129,7 +135,26 @@ const Imports = () => {
             </Button>
             <span className="text-sm">{file ? file.name : "Chưa chọn tệp"}</span>
           </div>
-          <Button className="w-full gap-2" disabled={!file || upload.isPending} onClick={start}>
+          <div className="space-y-2">
+            <Label htmlFor="import-jar">Trừ khoản chi vào hũ</Label>
+            <Select value={jarId} onValueChange={setJarId}>
+              <SelectTrigger id="import-jar" className="h-11">
+                <SelectValue placeholder="Chọn hũ..." />
+              </SelectTrigger>
+              <SelectContent>
+                {(jars.data ?? []).map((j) => (
+                  <SelectItem key={j.id} value={j.id}>
+                    {j.name} — {formatMoney(j.balance)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Khoản thu được ghi nhận nhưng chưa vào hũ nào. Muốn đổi hũ hay thêm danh mục cho từng khoản chi, bạn sửa trong Hộp tiền.
+            </p>
+            {jars.isError && <ErrorNotice error={jars.error} what="danh sách hũ" onRetry={() => void jars.refetch()} />}
+          </div>
+          <Button className="w-full gap-2" disabled={!file || !jarId || upload.isPending} onClick={start}>
             {upload.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
             Nhập sao kê
           </Button>

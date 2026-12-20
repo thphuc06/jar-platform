@@ -37,6 +37,10 @@ public class StatementImport {
     @Column(name = "object_key", nullable = false, updatable = false)
     private String objectKey;
 
+    /** The jar the expenses of this statement are taken from; null only for imports older than V14. */
+    @Column(name = "jar_id", updatable = false)
+    private UUID jarId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private ImportStatus status;
@@ -71,10 +75,11 @@ public class StatementImport {
 
     protected StatementImport() {}
 
-    public StatementImport(UUID id, UUID userId, String fileName, Instant now) {
+    public StatementImport(UUID id, UUID userId, String fileName, UUID jarId, Instant now) {
         this.id = id;
         this.userId = userId;
         this.fileName = fileName;
+        this.jarId = jarId;
         this.objectKey = objectKeyOf(userId, id);
         this.status = ImportStatus.AWAITING_UPLOAD;
         this.createdAt = now;
@@ -130,6 +135,10 @@ public class StatementImport {
 
     public String getObjectKey() {
         return objectKey;
+    }
+
+    public UUID getJarId() {
+        return jarId;
     }
 
     public ImportStatus getStatus() {

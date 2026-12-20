@@ -258,7 +258,12 @@ class AuditLogApiTest extends UserApiTestSupport {
     @Test
     void anImportIsAuditedOnceWhenItStarts_notOncePerCsvLine() {
         TestUser user = newTestUser();
-        Resp created = post(user.token(), "/api/v1/imports", null, "{\"fileName\":\"sao-ke-rieng-tu.csv\"}");
+        UUID nec = jarId(user.token(), "NEC");
+        Resp created = post(
+                user.token(),
+                "/api/v1/imports",
+                null,
+                "{\"fileName\":\"sao-ke-rieng-tu.csv\",\"jarId\":\"" + nec + "\"}");
         assertThat(created.status()).isEqualTo(201);
         String importId = created.json().at("/statementImport/id").asString();
 

@@ -1044,8 +1044,12 @@ components:
           type: string
           maxLength: 200
           minLength: 0
+        jarId:
+          type: string
+          format: uuid
       required:
       - fileName
+      - jarId
     CreateJarRequest:
       type: object
       properties:

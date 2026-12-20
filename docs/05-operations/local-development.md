@@ -124,8 +124,9 @@ Không có S3/SQS ở local: `jars.imports.storage=local` (mặc định) lưu t
 
 ```bash
 TOKEN=$(curl -s -X POST localhost:8080/dev/token -H 'Content-Type: application/json' -d '{"sub":"demo"}' | jq -r .accessToken)
+JAR=$(curl -s localhost:8080/api/v1/jars -H "Authorization: Bearer $TOKEN" | jq -r '.[] | select(.code=="NEC").id')
 ID=$(curl -s -X POST localhost:8080/api/v1/imports -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"fileName":"thang-10.csv"}' | jq -r .statementImport.id)
+  -d "{\"fileName\":\"thang-10.csv\",\"jarId\":\"$JAR\"}" | jq -r .statementImport.id)
 printf 'date,description,amount\n2026-10-02,GRAB *TRIP,-45000\n' | curl -s -X PUT "localhost:8080/api/v1/imports/$ID/file" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: text/csv' --data-binary @- | jq '{status, postedRows, skippedRows}'
 ```

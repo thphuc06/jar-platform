@@ -84,7 +84,8 @@ class ImportJobConfig {
             @Value("#{jobParameters['" + IMPORT_ID + "']}") String importId, StatementImportRepository imports) {
         StatementImport statementImport =
                 imports.findById(UUID.fromString(importId)).orElseThrow();
-        return new ImportContext(statementImport.getId(), new UserId(statementImport.getUserId()));
+        return new ImportContext(
+                statementImport.getId(), new UserId(statementImport.getUserId()), statementImport.getJarId());
     }
 
     @Bean
@@ -100,8 +101,8 @@ class ImportJobConfig {
 
     @Bean
     @StepScope
-    RowProcessor rowProcessor(ImportContext importContext, LedgerApi ledger, Clock clock) {
-        return new RowProcessor(ledger.jars(importContext.userId()), clock);
+    RowProcessor rowProcessor(ImportContext importContext, Clock clock) {
+        return new RowProcessor(importContext.jarId(), clock);
     }
 
     @Bean

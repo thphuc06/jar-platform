@@ -584,6 +584,8 @@ export interface components {
         };
         CreateImportRequest: {
             fileName: string;
+            /** Format: uuid */
+            jarId: string;
         };
         CreateJarRequest: {
             name: string;

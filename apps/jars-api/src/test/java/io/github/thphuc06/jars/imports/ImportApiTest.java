@@ -42,7 +42,7 @@ class ImportApiTest extends ApiTestSupport {
         UUID nec = jarId(user, "NEC");
         UUID play = jarId(user, "PLAY");
 
-        JsonNode created = create(user, "sao-ke-thang-10.csv");
+        JsonNode created = create(user, "sao-ke-thang-10.csv", play);
         assertThat(created.at("/statementImport/status").asString()).isEqualTo("AWAITING_UPLOAD");
         assertThat(created.at("/upload/method").asString()).isEqualTo("PUT");
         assertThat(created.at("/upload/sameOrigin").asBoolean()).isTrue();
@@ -60,10 +60,17 @@ class ImportApiTest extends ApiTestSupport {
         assertThat(errors.get(0).get("reason").asString()).contains("Ngày không hợp lệ");
         assertThat(errors.get(1).get("line").asInt()).isEqualTo(6);
 
-        // grab + electricity from the essentials jar, coffee from PLAY; the salary is income without a jar
-        assertThat(balanceOf(nec)).isEqualByComparingTo(new BigDecimal("-395000"));
-        assertThat(balanceOf(play)).isEqualByComparingTo(new BigDecimal("-55000"));
-        assertBalanceMatchesEntries(nec);
+        // every expense comes from the chosen jar, whatever its text says; the salary is income without a jar
+        assertThat(balanceOf(play)).isEqualByComparingTo(new BigDecimal("-450000"));
+        assertThat(balanceOf(nec)).isEqualByComparingTo(BigDecimal.ZERO);
+        assertBalanceMatchesEntries(play);
+        assertThat(jdbc.sql("SELECT count(*) FROM transactions t JOIN jars j ON j.id = ? WHERE t.user_id = j.user_id"
+                                + " AND t.category_id IS NOT NULL")
+                        .param(play)
+                        .query(Integer.class)
+                        .single())
+                .as("no category is guessed")
+                .isZero();
         assertThat(jdbc.sql("SELECT count(*) FROM transactions t JOIN jars j ON j.id = ? WHERE t.user_id = j.user_id"
                                 + " AND t.source = 'IMPORT'")
                         .param(nec)
@@ -121,7 +128,7 @@ class ImportApiTest extends ApiTestSupport {
 
         // running it once more changes nothing: completed imports are not run again
         assertThat(launcher.run(importId)).isFalse();
-        assertThat(balanceOf(nec)).isEqualByComparingTo(new BigDecimal("-395000"));
+        assertThat(balanceOf(nec)).isEqualByComparingTo(new BigDecimal("-450000"));
     }
 
     @Test
@@ -137,10 +144,43 @@ class ImportApiTest extends ApiTestSupport {
 
     @Test
     void onlyCsvFilesAreAccepted() {
-        Resp rejected = post(newUser(), "/api/v1/imports", null, "{\"fileName\":\"statement.pdf\"}");
+        Resp rejected = post(newUser(), "/api/v1/imports", null, body("statement.pdf", UUID.randomUUID()));
 
         assertThat(rejected.status()).isEqualTo(422);
         assertThat(rejected.json().get("type").asString()).endsWith("invalid-import");
+    }
+
+    @Test
+    void theJarIsRequired_andMustBelongToTheCaller() {
+        JwtRequestPostProcessor user = newUser();
+        UUID someoneElses = jarId(newUser(), "NEC");
+
+        Resp missing = post(user, "/api/v1/imports", null, "{\"fileName\":\"a.csv\"}");
+        Resp foreign = post(user, "/api/v1/imports", null, body("a.csv", someoneElses));
+
+        assertThat(missing.status()).isEqualTo(422);
+        assertThat(foreign.status()).isEqualTo(404);
+        assertThat(get(user, "/api/v1/imports").json()).isEmpty();
+    }
+
+    @Test
+    void expensesOfAnImportFromBeforeTheJarChoiceAreSkippedWithAReason() {
+        JwtRequestPostProcessor user = newUser();
+        JsonNode created = create(user, "old.csv");
+        UUID importId = UUID.fromString(created.at("/statementImport/id").asString());
+        jdbc.sql("UPDATE statement_imports SET jar_id = NULL WHERE id = ?")
+                .param(importId)
+                .update();
+
+        JsonNode done = upload(user, created.at("/upload/url").asString(), STATEMENT);
+
+        assertThat(done.get("status").asString()).isEqualTo("COMPLETED");
+        assertThat(done.get("postedRows").asInt()).as("the income").isEqualTo(1);
+        assertThat(get(user, "/api/v1/imports/" + importId)
+                        .json()
+                        .at("/errors/0/reason")
+                        .asString())
+                .contains("chưa chọn hũ");
     }
 
     @Test
@@ -159,9 +199,17 @@ class ImportApiTest extends ApiTestSupport {
     }
 
     private JsonNode create(JwtRequestPostProcessor user, String fileName) {
-        Resp created = post(user, "/api/v1/imports", null, "{\"fileName\":\"" + fileName + "\"}");
+        return create(user, fileName, jarId(user, "NEC"));
+    }
+
+    private JsonNode create(JwtRequestPostProcessor user, String fileName, UUID jarId) {
+        Resp created = post(user, "/api/v1/imports", null, body(fileName, jarId));
         assertThat(created.status()).isEqualTo(201);
         return created.json();
+    }
+
+    private static String body(String fileName, UUID jarId) {
+        return "{\"fileName\":\"" + fileName + "\",\"jarId\":\"" + jarId + "\"}";
     }
 
     private JsonNode upload(JwtRequestPostProcessor user, String url, String content) {

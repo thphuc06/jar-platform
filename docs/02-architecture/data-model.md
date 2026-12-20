@@ -20,6 +20,7 @@
 | V11 | `V11__audit_log.sql` | `audit_log` (append-only: trigger từ chối `UPDATE`, `DELETE`, `TRUNCATE`; index `(actor, occurred_at DESC, id DESC)`), chủ sở hữu là `platform` ([ADR-0025](../04-adr/0025-audit-log-aop-same-transaction.md)) | F14 |
 | V12 | `V12__product_catalog.sql` | `catalog_products`: 18 sản phẩm của danh mục **hư cấu** Ngân hàng TMCP Lục Bình, dữ liệu tham chiếu giống nhau cho mọi user (cột có kiểu cho phần danh sách gọn và các quy tắc: nhóm, mức rủi ro 1 đến 5 và loại rủi ro, hồ sơ phù hợp, mức tối thiểu, thu nhập tối thiểu; văn bản dài và số liệu ở cột text hoặc JSONB; `as_of` và `illustrative`), chủ sở hữu là `advisor` ([ADR-0027](../04-adr/0027-advisor-product-catalog-and-profile.md)) | Advisor sản phẩm |
 | V13 | `V13__profile_facts.sql` | `users.age_band` và `users.income_situation` (nullable, CHECK theo mã): hai câu hỏi onboarding mới, không thuộc điểm rủi ro. User cũ để NULL = "chưa trả lời" | Advisor sản phẩm |
+| V14 | `V14__import_jar.sql` | `statement_imports.jar_id` (nullable): hũ user chọn cho các khoản chi của sao kê, thay cho việc đoán hũ theo từ khóa. NULL chỉ có ở phiên nhập tạo trước V14 | Import |
 
 ## 1. Quy ước
 
@@ -208,6 +209,7 @@ erDiagram
         uuid user_id
         text file_name
         text object_key "uploads/{userId}/{id}.csv"
+        uuid jar_id "hũ user chọn cho khoản chi (V14)"
         text status "AWAITING_UPLOAD|PROCESSING|COMPLETED|FAILED"
         text file_sha256 "một user không nhập cùng tệp hai lần"
         int total_rows

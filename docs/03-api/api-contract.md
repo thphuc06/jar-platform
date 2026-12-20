@@ -98,7 +98,7 @@
 ### Imports
 | Method | Path | Mô tả | Phase |
 |---|---|---|---|
-| POST | `/imports` | `{fileName}` (đuôi `.csv`, `.tsv`, `.txt`) → 201 `{statementImport, upload: {url, method, headers, expiresAt, sameOrigin}}`. Client gửi tệp tới `upload.url`: **không** kèm token khi `sameOrigin=false` (presigned S3), kèm token khi `true` (local) | 2 ✅ |
+| POST | `/imports` | `{fileName, jarId}` (đuôi `.csv`, `.tsv`, `.txt`; `jarId` bắt buộc: mọi khoản chi trừ vào hũ này, khoản thu không vào hũ nào, không gán danh mục) → 201 `{statementImport, upload: {url, method, headers, expiresAt, sameOrigin}}`. Client gửi tệp tới `upload.url`: **không** kèm token khi `sameOrigin=false` (presigned S3), kèm token khi `true` (local) | 2 ✅ |
 | GET | `/imports` | 20 lần nhập gần nhất (không kèm danh sách lỗi) | 2 ✅ |
 | GET | `/imports/{id}` | `status` (`AWAITING_UPLOAD`, `PROCESSING`, `COMPLETED`, `FAILED`), `totalRows`, `postedRows`, `skippedRows`, `failureReason`, `errors[]` (100 dòng lỗi đầu: `line`, `reason`). Client poll đến khi `COMPLETED`/`FAILED` | 2 ✅ |
 

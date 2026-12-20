@@ -49,12 +49,12 @@ export function useImport(id: string | undefined) {
 }
 
 /**
- * Sends a file: creates the import, then PUTs the file to the target the API returned. On AWS that is a presigned S3
+ * Sends a file: creates the import (with the jar its expenses come from), then PUTs the file to the target the API returned. On AWS that is a presigned S3
  * URL, which must be called without the API token (S3 rejects a request with two kinds of authentication); in local
  * development it is an API path on the same origin, which needs the token.
  */
-export async function uploadStatement(file: File): Promise<CreatedImport> {
-  const created = await unwrap<CreatedImport>(api.POST("/api/v1/imports", { body: { fileName: file.name } }));
+export async function uploadStatement({ file, jarId }: { file: File; jarId: string }): Promise<CreatedImport> {
+  const created = await unwrap<CreatedImport>(api.POST("/api/v1/imports", { body: { fileName: file.name, jarId } }));
   const { upload } = created;
   const headers = new Headers(upload.headers);
   if (upload.sameOrigin) {

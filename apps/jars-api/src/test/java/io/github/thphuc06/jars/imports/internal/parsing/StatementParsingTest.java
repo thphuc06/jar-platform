@@ -3,7 +3,6 @@ package io.github.thphuc06.jars.imports.internal.parsing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.thphuc06.jars.imports.internal.parsing.Categorizer.JarCode;
 import io.github.thphuc06.jars.imports.internal.parsing.StatementRowParser.ParsedRow;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -13,8 +12,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * The statement rules ported from {@code ingest_statement_vn}, {@code _safe_float}, {@code _try_parse_date} and
- * {@code _heuristic_category} of the hackathon backend. Expected values follow the legacy behaviour except where a
+ * The statement rules ported from {@code ingest_statement_vn}, {@code _safe_float} and
+ * {@code _try_parse_date} of the hackathon backend. Expected values follow the legacy behaviour except where a
  * test says "fix".
  */
 class StatementParsingTest {
@@ -194,37 +193,6 @@ class StatementParsingTest {
     }
 
     // ---------------------------------------------------------------- categories
-
-    @ParameterizedTest(name = "{0} -> {1}")
-    @CsvSource({
-        // legacy rules
-        "RENT OCT 2026, NEC, 018f0000-0000-7000-8000-000000000005",
-        "EVN HCMC ELECTRIC, NEC, 018f0000-0000-7000-8000-000000000004",
-        "GRAB *TRIP 123, NEC, 018f0000-0000-7000-8000-000000000003",
-        "HIGHLANDS COFFEE Q1, PLAY, 018f0000-0000-7000-8000-000000000001",
-        // Vietnamese additions
-        "Thanh toán tiền điện tháng 10, NEC, 018f0000-0000-7000-8000-000000000004",
-        "Be Group - chuyến xe, NEC, 018f0000-0000-7000-8000-000000000003",
-        "Phúc Long Coffee & Tea, PLAY, 018f0000-0000-7000-8000-000000000001",
-        // short words match whole words only: BEEF is not the ride-hailing app Be
-        "BEEF STEAK HOUSE, NEC, 018f0000-0000-7000-8000-00000000000e",
-        // legacy jar_misc / cat_other
-        "SHOPEE ORDER, NEC, 018f0000-0000-7000-8000-00000000000e",
-    })
-    void expenses_areCategorizedByTheLegacyKeywords(String counterparty, JarCode jar, String category) {
-        assertThat(Categorizer.guess(counterparty, false))
-                .isEqualTo(new Categorizer.Guess(jar, java.util.UUID.fromString(category)));
-    }
-
-    @Test
-    void incomes_goToNoJarAndAreCategorizedByKeyword() {
-        assertThat(Categorizer.guess("CONG TY ABC TRA LUONG T10", true))
-                .isEqualTo(new Categorizer.Guess(null, Categorizer.SALARY));
-        assertThat(Categorizer.guess("Thưởng Tết", true)).isEqualTo(new Categorizer.Guess(null, Categorizer.BONUS));
-        assertThat(Categorizer.guess("NHAN CK TU BAN", true))
-                .isEqualTo(new Categorizer.Guess(null, Categorizer.OTHER_INCOME));
-        assertThat(Categorizer.guess(null, true)).isEqualTo(new Categorizer.Guess(null, Categorizer.OTHER_INCOME));
-    }
 
     private static StatementRowParser parser(String... header) {
         return new StatementRowParser(StatementColumns.detect(List.of(header)));

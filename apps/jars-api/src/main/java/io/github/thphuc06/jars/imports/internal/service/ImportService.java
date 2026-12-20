@@ -8,6 +8,7 @@ import io.github.thphuc06.jars.imports.internal.persistence.ImportErrorStore.Row
 import io.github.thphuc06.jars.imports.internal.persistence.StatementImportRepository;
 import io.github.thphuc06.jars.imports.internal.storage.StatementStore;
 import io.github.thphuc06.jars.imports.internal.storage.StatementStore.UploadTarget;
+import io.github.thphuc06.jars.ledger.LedgerApi;
 import io.github.thphuc06.jars.platform.audit.Audit;
 import io.github.thphuc06.jars.platform.audit.AuditAction;
 import io.github.thphuc06.jars.platform.audit.Audited;
@@ -49,25 +50,36 @@ public class ImportService {
     private final StatementImportRepository imports;
     private final ImportErrorStore errors;
     private final StatementStore store;
+    private final LedgerApi ledger;
     private final Clock clock;
 
-    ImportService(StatementImportRepository imports, ImportErrorStore errors, StatementStore store, Clock clock) {
+    ImportService(
+            StatementImportRepository imports,
+            ImportErrorStore errors,
+            StatementStore store,
+            LedgerApi ledger,
+            Clock clock) {
         this.imports = imports;
         this.errors = errors;
         this.store = store;
+        this.ledger = ledger;
         this.clock = clock;
     }
 
     @Transactional
     @Audited(AuditAction.IMPORT_CREATED)
-    public CreatedImport create(UserId userId, String fileName) {
+    public CreatedImport create(UserId userId, String fileName, UUID jarId) {
         String name = fileName.strip();
         if (EXTENSIONS.stream().noneMatch(ext -> name.toLowerCase(Locale.ROOT).endsWith(ext))) {
             throw new DomainException(
                     ImportProblems.INVALID_IMPORT, "Chỉ nhận sao kê dạng CSV (.csv, .tsv hoặc .txt).");
         }
+        if (ledger.jars(userId).stream().noneMatch(jar -> jar.id().equals(jarId))) {
+            throw DomainException.notFound("hũ");
+        }
         Instant now = clock.instant();
-        StatementImport statementImport = imports.save(new StatementImport(Uuids.v7(), userId.value(), name, now));
+        StatementImport statementImport =
+                imports.save(new StatementImport(Uuids.v7(), userId.value(), name, jarId, now));
         // one row for the whole statement, never one per CSV line; the file name is user text, not recorded
         Audit.entity(statementImport.getId());
         return new CreatedImport(view(statementImport, List.of()), store.uploadTarget(statementImport, now));

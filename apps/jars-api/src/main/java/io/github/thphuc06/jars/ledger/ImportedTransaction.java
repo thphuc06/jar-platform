@@ -11,7 +11,7 @@ import java.util.UUID;
  * @param income true for money in, false for money out
  * @param amount positive
  * @param jarId the jar of an expense (required) or of an income (null leaves the income unallocated)
- * @param categoryId a category of the matching kind (system or the user's own)
+ * @param categoryId a category of the matching kind (system or the user's own), or null for none
  */
 public record ImportedTransaction(
         boolean income, Money amount, UUID jarId, UUID categoryId, String counterparty, Instant occurredAt) {

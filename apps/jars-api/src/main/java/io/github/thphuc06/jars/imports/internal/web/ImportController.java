@@ -6,6 +6,7 @@ import io.github.thphuc06.jars.imports.internal.service.ImportService.ImportView
 import io.github.thphuc06.jars.shared.UserId;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
@@ -27,7 +28,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/imports")
 class ImportController {
 
-    record CreateImportRequest(@NotBlank @Size(max = 200) String fileName) {}
+    /** @param jarId the jar every expense of the statement is taken from; incomes stay unallocated */
+    record CreateImportRequest(
+            @NotBlank @Size(max = 200) String fileName,
+            @NotNull UUID jarId) {}
 
     private final ImportService imports;
 
@@ -38,7 +42,7 @@ class ImportController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     CreatedImport create(UserId userId, @Valid @RequestBody CreateImportRequest request) {
-        return imports.create(userId, request.fileName());
+        return imports.create(userId, request.fileName(), request.jarId());
     }
 
     @GetMapping
