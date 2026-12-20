@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ChevronRight, Landmark, Loader2, Send } from "lucide-react";
+import { ArrowLeft, Loader2, Send } from "lucide-react";
 import { useCategories } from "@/api/categories";
 import { useIntentKey } from "@/api/idempotency";
 import { useJars, useTransferBetweenJars } from "@/api/jars";
@@ -17,7 +17,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { jarColor } from "@/lib/jars";
 import { compareMoney, formatMoney, parseVndInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +72,7 @@ const SubmitButton = ({ pending, disabled, children }: { pending: boolean; disab
   </Button>
 );
 
-// ---- expense: pick a jar, then recipient and amount ----------------------------------------------------------
+// ---- expense: jar, recipient and amount on one form ------------------------------------------------------------
 
 const ExpenseForm = ({ jars }: { jars: Jar[] }) => {
   const done = useDone();
@@ -82,7 +81,7 @@ const ExpenseForm = ({ jars }: { jars: Jar[] }) => {
   const post = usePostTransaction();
   const intent = useIntentKey();
 
-  const [jarId, setJarId] = useState<string | null>(null);
+  const [jarId, setJarId] = useState("");
   const [bank, setBank] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [amount, setAmount] = useState("");
@@ -93,37 +92,8 @@ const ExpenseForm = ({ jars }: { jars: Jar[] }) => {
   const value = parseVndInput(amount);
   const valid = Boolean(jar && bank && accountNumber.trim() && value);
 
-  if (!jar) {
-    return (
-      <div className="space-y-2">
-        <p className="text-sm text-muted-foreground">Chọn hũ để chi tiền</p>
-        {jars.map((j, i) => (
-          <Card key={j.id} className="group overflow-hidden transition-all duration-200 hover:shadow-md">
-            <div className="h-1" style={{ backgroundColor: jarColor(j, i) }} />
-            <button
-              type="button"
-              onClick={() => setJarId(j.id)}
-              className="flex w-full items-center justify-between p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl text-xs font-bold text-primary-foreground" style={{ backgroundColor: jarColor(j, i) }} aria-hidden="true">
-                  {j.name.charAt(0)}
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">{j.name}</p>
-                  <p className="text-xs text-muted-foreground">Khả dụng: {formatMoney(j.balance)}</p>
-                </div>
-              </div>
-              <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-            </button>
-          </Card>
-        ))}
-      </div>
-    );
-  }
-
-  const overBalance = value !== null && compareMoney({ amount: value, currency: "VND" }, jar.balance) > 0;
-  const body: PostTransactionBody | null = value
+  const overBalance = jar && value ? compareMoney({ amount: value, currency: "VND" }, jar.balance) > 0 : false;
+  const body: PostTransactionBody | null = jar && value
     ? {
         type: "EXPENSE",
         amount: value,
@@ -153,25 +123,24 @@ const ExpenseForm = ({ jars }: { jars: Jar[] }) => {
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <Card className="border-primary/20">
-        <CardContent className="flex items-center gap-3 p-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl gradient-premium">
-            <Landmark className="h-5 w-5 text-primary-foreground" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted-foreground">Chi từ hũ</p>
-            <p className="text-sm font-semibold">
-              {jar.name} — Khả dụng: {formatMoney(jar.balance)}
-            </p>
-          </div>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setJarId(null)}>
-            Đổi hũ
-          </Button>
-        </CardContent>
-      </Card>
-
       <Card>
         <CardContent className="space-y-4 p-5">
+          <div className="space-y-2">
+            <Label htmlFor="expense-jar">Chi từ hũ</Label>
+            <Select value={jarId} onValueChange={setJarId}>
+              <SelectTrigger id="expense-jar" className="h-11">
+                <SelectValue placeholder="Chọn hũ..." />
+              </SelectTrigger>
+              <SelectContent>
+                {jars.map((j) => (
+                  <SelectItem key={j.id} value={j.id}>
+                    {j.name} — {formatMoney(j.balance)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="space-y-2">
             <Label htmlFor="expense-bank">Ngân hàng nhận</Label>
             <Select value={bank} onValueChange={setBank}>
@@ -198,7 +167,7 @@ const ExpenseForm = ({ jars }: { jars: Jar[] }) => {
             value={amount}
             onChange={setAmount}
             quick={[500_000, 1_000_000, 5_000_000]}
-            invalid={overBalance ? `Vượt số dư của hũ (${formatMoney(jar.balance)}). Khoản chi vẫn được ghi và làm số dư hũ âm.` : null}
+            invalid={overBalance && jar ? `Vượt số dư của hũ (${formatMoney(jar.balance)}). Khoản chi vẫn được ghi và làm số dư hũ âm.` : null}
           />
 
           <div className="space-y-2">
